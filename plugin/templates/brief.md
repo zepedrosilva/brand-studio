@@ -42,7 +42,13 @@ Clichés in this category: <2 or 3>
 
 | # | One-liner | Literal or abstract | Score (0-12) | Chosen |
 |---|---|---|---|---|
-| 1 | | | | |
+| 1 | | | | <empty, or the concept ids drawn from it, such as yes (r1-a)> |
+
+## Rounds
+
+<!-- Filled at the checkpoint (/brand-create step 5), one entry per round after the first. The designers read it; the blind reviewer never does. -->
+
+- r2: <refine|combine|none of these|new context>. Feedback: <the user's words, paraphrased>. Builds on: <concept ids, or none>. Drawn: <new concept ids>.
 
 ## Palette roles
 

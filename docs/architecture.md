@@ -15,7 +15,7 @@ Structure and boundaries that the code does not show: why the parts are split th
 
 ## Designer and reviewer are separate agents
 
-- `brand-designer` draws one concept; `/brand-create` starts three in parallel, one per metaphor line, so the concepts are independent rather than three variations of one idea.
+- `brand-designer` draws one concept; `/brand-create` starts three in parallel, one per metaphor line (one for a refine or combine round), so the concepts are independent rather than three variations of one idea.
 - `brand-reviewer` runs on a different model and is read-only, so the work is not graded by its author. For concepts it is blind: it gets the SVG files only, never the name, the brief or the designer's notes, so the name test (`brd:CNC-03`) is honest.
 - Only the main session talks to the user and writes `brand/review.md`. Agents return text.
 

@@ -10,7 +10,8 @@ max_decimals: 2                  # brd:CAP-03; practitioner opinion (kaankiziltu
 exact_angles_deg: [30, 45, 60]   # brd:CRF-03; practitioner opinion (kaankiziltug); 0 and 90 are always exact
 contrast_text: 4.5               # brd:EVD-02; standard (WCAG 2.2 SC 1.4.3, A11)
 contrast_large_or_nontext: 3.0   # brd:EVD-02; large text: standard (WCAG 2.2 SC 1.4.3, A11); non-text: standard (WCAG 2.2 SC 1.4.11, 3:1, fetched 2026-11-18)
-concepts_at_checkpoint: 3        # /brand-create step 5; practitioner opinion (A9)
+concepts_at_checkpoint: 3        # /brand-create step 5, first round and "none of these" rounds; practitioner opinion (A9)
+rounds_before_brief_nudge: 3     # /brand-create step 5: after this many rounds without a pick, suggest revisiting the brief; assumption
 shortlist_size: [8, 12]          # brd:CNC-01; from the rule (A9)
 tone_words: [3, 5]               # brd:DEC-01; from the rule
 near_angle_window_deg: 3         # brd:CRF-03: a segment this close to an exact angle, but not on it, is flagged; assumption

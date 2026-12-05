@@ -42,4 +42,17 @@ The scale and questions are this kit's own choice (assumption; tune after use).
 
 ## 5. Hand-off to the designers
 
-Each `brand-designer` gets: the brief path, its one line, its folder. Three different lines, never three takes on one line: the checkpoint compares ideas, not polish.
+Each `brand-designer` gets: the brief path, its one line, its folder (`brand/concepts/r1/a`, `b`, `c`). Three different lines, never three takes on one line: the checkpoint compares ideas, not polish.
+
+## 6. Checkpoint rounds
+
+The checkpoint holds until the user picks a concept, from any round. Feedback that is not a pick starts a new round `r<n+1>`, recorded in the brief's `## Rounds` section first. Sort it into one kind:
+
+| Kind | Example feedback | The round draws |
+|---|---|---|
+| Refine | "B, but bolder and less round" | One concept: the named one, edited from its folder with the feedback |
+| Combine | "A's shape with C's negative space" | One concept that merges the named parts, drawn from both folders |
+| None of these | "too corporate, something warmer" | Three concepts from unused shortlist lines that fit the feedback; write new lines (scored as in section 4) only when fewer than three fit |
+| New context | "it is for children, not developers" | Update the brief (step 1), rewrite the shortlist (step 2), then three concepts |
+
+Name the kind you heard when you start the round. Ask first only when the feedback fits two kinds, such as "make it warmer" (refine or none of these). The three lines of a "none of these" round stay distinct (`brd:CNC-02`). The designers get the round's entry; the blind reviewer gets only the new `concept.svg` paths (`brd:CNC-03`). The round count before suggesting a return to the brief is `rounds_before_brief_nudge` in `thresholds.md` (assumption).

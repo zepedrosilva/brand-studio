@@ -17,7 +17,7 @@ A strong first-draft identity is one idea, drawn in black from simple shapes, pr
 3. **Primitives first, paths second.** Circles, rects, polygons and arcs on a grid; paths only for merged silhouettes.
 4. **Prove, do not trust.** Every SVG passes the script checks, then a render critique, before the user sees it.
 5. **Letters are outlines from an OFL font.** No model-drawn letters in v1.
-6. **One checkpoint.** Three greyscale concepts and a recommendation; the kit is made only after a pick.
+6. **One checkpoint, held until a pick.** Greyscale concepts and a recommendation, round after round until the user picks; the kit is made only after a pick.
 7. **Edit, do not regenerate,** once a direction is picked.
 8. **Warn, do not decide.** Copyright, trademark and font licences are surfaced with sources and left to the user.
 
@@ -68,8 +68,8 @@ Everything the kit writes goes into one folder: `brand/` at the project root. Th
 
 ```
 brand/
-  brief.md                  declaration block, shortlist, waivers
-  concepts/a|b|c/           concept.svg and notes.md per concept (greyscale)
+  brief.md                  declaration block, shortlist, rounds, waivers
+  concepts/r<n>/<x>/        concept.svg and notes.md per concept and round (greyscale); deleted at finish
   mark.svg                  master: flat colours, at most the colour budget
   mark-mono.svg             one colour on transparent
   mark-reversed.svg         for dark backgrounds; transparent, no background rect

@@ -57,16 +57,33 @@ run wait-answer 0 '"answer": "Pantry Clock"' wait q1 --timeout 5
 run answer-twice 2 "already answered" answer q1 other
 run answer-unknown 2 "no question" answer zzz x
 
-# the concept pick
-run ask-pick 0 "ask ok" ask pick --kind pick --text "Which concept?" --suggest a --option a --option b --option c
-run pick-bad 2 "must be one of" answer pick z
+# the concept checkpoint loop: rounds live in brand/concepts/r<n>/<letter>
+# a shortlist line drawn twice names both concepts in its Chosen cell
+printf '\n## Shortlist\n\n| # | One-liner | Literal or abstract | Score (0-12) | Chosen |\n|---|---|---|---|---|\n| 1 | A kettle that whistles twice | literal | 9 | yes (r1-a, r2-a) |\n' >> brand/brief.md
+for c in a b c; do mkdir -p brand/concepts/r1/$c && cp "$FIX/good.svg" brand/concepts/r1/$c/concept.svg; done
+mkdir -p brand/concepts/r2/a brand/concepts/r1/zz && cp "$FIX/good.svg" brand/concepts/r2/a/concept.svg && cp "$FIX/good.svg" brand/concepts/r1/zz/concept.svg
+run refresh-rounds 0 "refresh ok" refresh
+python3 -I - brand/live/state.json <<'PY2' && pass=$((pass+1)) || { fail=$((fail+1)); echo "FAIL rounds-scanned: want r1-a,r1-b,r1-c,r2-a, round 2, and the twice-drawn line on r1-a and r2-a"; }
+import json, sys; st = json.load(open(sys.argv[1])); c = {x["id"]: x["line"] for x in st["concepts"]}
+sys.exit(0 if list(c) == ["r1-a", "r1-b", "r1-c", "r2-a"] and st["round"] == 2 and c["r1-a"] == c["r2-a"] == "A kettle that whistles twice" else 1)
+PY2
+run ask-pick 0 "ask ok" ask pick --kind pick --text "Which concept?" --suggest r1-a --option r1-a --option r1-b --option r1-c
 for s in shortlist concepts review; do python3 -I "$SCRIPT" step "$s" "done" >/dev/null; done
-run pick 0 "answered" answer pick B
-has picked-lower brand/live/state.json '"picked": "b"'
+run pick-empty 2 "pick a concept or say" answer pick "  "
+run pick-feedback 0 "answered" answer pick "none of these, warmer please"
+python3 -I - brand/live/state.json <<'PY2' && pass=$((pass+1)) || { fail=$((fail+1)); echo "FAIL feedback-is-not-a-pick: picked set or pick step not active"; }
+import json, sys; st = json.load(open(sys.argv[1])); sys.exit(0 if st["picked"] is None and any(x["id"] == "pick" and x["status"] == "active" for x in st["steps"]) else 1)
+PY2
+# pick-r<n> is a pick question without --kind, and any concept on disk can be picked even when left out of --option
+run ask-pick-r2 0 "ask ok" ask pick-r2 --text "Which concept?" --suggest r2-a --option r2-a
+has pick-r2-kind brand/live/state.json '"kind": "pick"'
+run pick 0 "answered" answer pick-r2 R1-B
+has picked-lower brand/live/state.json '"picked": "r1-b"'
 python3 -I - brand/live/state.json kit active <<'PY2' && pass=$((pass+1)) || { fail=$((fail+1)); echo "FAIL pick-advances: kit not active after the pick"; }
 import json, sys; st = json.load(open(sys.argv[1])); sys.exit(0 if any(x["id"] == sys.argv[2] and x["status"] == sys.argv[3] for x in st["steps"]) else 1)
 PY2
-run recommend 0 "recommend ok" recommend A "The only one that names both halves"
+run recommend 0 "recommend ok" recommend R2-A "The only one that names both halves"
+run recommend-bad 2 "id like r1-a" recommend a "old style"
 has recommend-kept brand/live/state.json "names both halves"
 
 # a hostile name never reaches the page as markup
@@ -80,12 +97,18 @@ has escaped-in-json brand/index.html "\\u003cscript\\u003ealert(1)"
 run ask-before-finish 0 "ask ok" ask late --text "Still open?" --suggest yes
 run finish 0 "finish ok" finish
 lacks finish-closes-open brand/live/state.json '"status": "open"'
+if [ -e brand/concepts ]; then fail=$((fail+1)); echo "FAIL finish-deletes-concepts: brand/concepts still there"; else pass=$((pass+1)); fi
+[ -f brand/mark.svg ] && pass=$((pass+1)) || { fail=$((fail+1)); echo "FAIL finish-keeps-mark"; }
 has finished brand/live/state.json '"status": "done"'
 # a finished brief, or a page on a static host, must not poll /api/state forever
 has final-no-poll brand/index.html 'if (served && !done())'
 has static-host-stops brand/index.html 'fails >= 3 && !connected) clearInterval(timer)'
 cd "$WORK" || exit 1
 run root 0 "status\|url" --root proj status
+# finish without a pick keeps the concepts: a run stopped at the checkpoint must not lose its only output
+mkdir -p nopick/brand/concepts/r1/a && cp "$FIX/brief-roles-good.md" nopick/brand/brief.md && cp "$FIX/good.svg" nopick/brand/concepts/r1/a/concept.svg
+python3 -I "$SCRIPT" --root nopick finish >/dev/null
+[ -f nopick/brand/concepts/r1/a/concept.svg ] && pass=$((pass+1)) || { fail=$((fail+1)); echo "FAIL finish-without-pick deleted the concepts"; }
 # say with every step finished has nowhere to go
 mkdir -p doneproj/brand && cp "$FIX/brief-roles-good.md" doneproj/brand/brief.md
 for s in brief shortlist concepts review pick kit final; do python3 -I "$SCRIPT" --root doneproj step "$s" "done" >/dev/null; done
@@ -147,8 +170,8 @@ if [ "$rc" -eq 0 ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL ser
 # the first successful poll must show the Pick buttons even though the state has not changed, and the tab title says it is the user's turn.
 if command -v node >/dev/null 2>&1; then
   mkdir -p pickproj/brand && cp "$FIX/brief-roles-good.md" pickproj/brand/brief.md
-  for c in a b c; do mkdir -p pickproj/brand/concepts/$c && cp "$FIX/good.svg" pickproj/brand/concepts/$c/concept.svg; done
-  (cd pickproj && python3 -I "$SCRIPT" refresh >/dev/null && python3 -I "$SCRIPT" ask pick --kind pick --text "Which concept?" --suggest a --option a --option b --option c >/dev/null)
+  for c in a b c; do mkdir -p pickproj/brand/concepts/r1/$c && cp "$FIX/good.svg" pickproj/brand/concepts/r1/$c/concept.svg; done
+  (cd pickproj && python3 -I "$SCRIPT" refresh >/dev/null && python3 -I "$SCRIPT" ask pick --kind pick --text "Which concept?" --suggest r1-a --option r1-a --option r1-b --option r1-c >/dev/null)
   node - pickproj/brand/index.html <<'JS'
 const fs = require("fs"), vm = require("vm");
 const html = fs.readFileSync(process.argv[2], "utf8");
@@ -165,18 +188,18 @@ const ctx = {
 vm.createContext(ctx); vm.runInContext(code, ctx);
 setTimeout(() => {
   const main = el("#main").innerHTML, live = el("#live").innerHTML;
-  const ok = (main.match(/data-pick="/g) || []).length === 3 && live.includes("Live") && ctx.document.title.startsWith("\u25CF Your turn");
+  const ok = (main.match(/data-pick="/g) || []).length === 3 && main.includes('data-q="pick"') && main.includes("Send feedback") && live.includes("Live") && ctx.document.title.startsWith("\u25CF Your turn");
   if (!ok) console.log("FAIL pick buttons after the first poll: " + (main.match(/data-pick="/g) || []).length + " buttons; status " + live.replace(/<[^>]+>/g, "") + "; title " + ctx.document.title);
   if (!ok) process.exit(1);
   // the user picks b (the server marks the pick step done) and the run starts the kit:
   // the next poll shows the answer as recorded, no buttons, and what the run is working on
-  const q = state.questions.find(q => q.id === "pick"); q.status = "answered"; q.answer = "b"; state.picked = "b";
+  const q = state.questions.find(q => q.id === "pick"); q.status = "answered"; q.answer = "r1-b"; state.picked = "r1-b";
   state.steps.forEach(s => { if (s.id === "pick") s.status = "done"; if (s.id === "kit") { s.status = "active"; s.note = "Drawing the palette from the pick"; } });
   ctx.tick();
   setTimeout(() => {
     const m2 = el("#main").innerHTML;
     const kit = state.steps.find(s => s.id === "kit").title;
-    const ok2 = m2.includes("Recorded") && m2.includes("concept B") && m2.includes("your change") && !m2.includes('data-pick="') &&
+    const ok2 = m2.includes("Recorded") && m2.includes("concept R1-B") && m2.includes("your change") && !m2.includes('data-pick="') &&
       m2.includes("Working on: " + kit) && m2.includes("Got it.") && m2.includes("Drawing the palette from the pick") && m2.includes(">LIVE<") && el("#live").innerHTML.includes("Working on: " + kit) && ctx.document.title.startsWith("Working on: " + kit);
     if (!ok2) console.log("FAIL after the answer: Recorded, Got it, no Pick buttons, and 'Working on: " + kit + "' in the card, top bar and title");
     if (!ok2) process.exit(1);

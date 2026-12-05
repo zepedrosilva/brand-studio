@@ -36,7 +36,7 @@ calm and outdoorsy, not sporty.
 /brand-studio:brand-create README.md
 ```
 
-It prints the brand folder's path, opens a live page at `127.0.0.1`, and asks once for anything the story doesn't say, each question with a suggested answer. Three concepts come back side by side with a recommendation. You pick one, and the kit is built from it.
+It prints the brand folder's path, opens a live page at `127.0.0.1`, and asks once for anything the story doesn't say, each question with a suggested answer. Three concepts come back side by side with a recommendation. Pick one, or say what to change ("B, but bolder", "none of these, something warmer", "it's for kids"), and it draws another round until you pick. The kit is built from your pick.
 
 **Ask in plain words.** The skill also triggers on requests like these:
 
@@ -90,7 +90,7 @@ flowchart LR
 1. **Brief.** Your narrative becomes a brief with an essence, a positioning line and a word to own. The plugin asks once for anything missing, always with a suggested answer.
 2. **Shortlist.** It writes 8 to 12 metaphor lines, names the clichés of your category and scores each line. Three distinct lines go forward.
 3. **Three concepts, in parallel.** A designer agent draws each one in greyscale, primitives first, and self-checks it with the scripts and renders.
-4. **One checkpoint.** A reviewer agent on a different model checks all three. You see them side by side with a recommendation and pick one.
+4. **A checkpoint that holds until you pick.** A reviewer agent on a different model checks each concept. You see them side by side with a recommendation, and either pick one or give feedback: refine one, combine two, ask for new directions or add context. Each answer starts a new round; you can still pick a concept from an earlier round.
 5. **The kit.** The kit is built by editing your pick, not redrawing it. It contains a palette with light and dark roles, an outlined wordmark, lockups, an optional icon set, a favicon, app icons and a social image.
 6. **Exports.** You get SVG copies and transparent PNGs at 16 to 1024 px, a zip, an applications page that shows the kit in use with every colour pair measured, and a brand sheet with legal warnings.
 
@@ -129,7 +129,7 @@ Plenty of skills already generate SVG logos. This one adds four things:
 
 | Skill | Invoke | Does |
 |---|---|---|
-| `brand-create` | `/brand-studio:brand-create <narrative or file>` | Brief, shortlist, three concepts, one checkpoint, then the kit |
+| `brand-create` | `/brand-studio:brand-create <narrative or file>` | Brief, shortlist, three concepts, a checkpoint held round by round until you pick, then the kit |
 | `brand-review` | `/brand-studio:brand-review <svg, folder or png>` | Verdict with rule IDs, evidence levels and legal warnings |
 | `brand-core` | loaded by the others | Principles, rule catalogue, thresholds, colour, type and positioning references |
 
