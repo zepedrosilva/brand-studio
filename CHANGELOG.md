@@ -4,6 +4,12 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-05
+
+### Fixed
+
+- The live page's tab shows the brand-studio mark; while a question is open the mark gets a red dot. Before, the tab showed only a bare dot while a question was open and no icon otherwise.
+
 ## [0.7.0] - 2026-12-05
 
 ### Changed
