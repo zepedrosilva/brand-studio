@@ -4,6 +4,19 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-05
+
+### Changed
+
+- The concept checkpoint holds until you pick. Instead of picking, you can say what to change, on the page or in the terminal: refine one concept, combine two, ask for new directions ("none of these") or add context to the brief. `/brand-create` says which it heard and draws the next round; you can still pick a concept from an earlier round. After three rounds without a pick it suggests revisiting the brief ([0010](docs/decisions/0010-checkpoint-held-until-a-pick.md)).
+- Concepts live in one folder per round, `brand/concepts/r<n>/<x>`, with ids such as `r1-a`; `brdlive.py recommend` takes an id. The brief gains a `## Rounds` section with your feedback; the blind reviewer never reads it.
+- `brdlive.py finish` deletes `brand/concepts/` once a concept is picked: concepts are scratch files, and the pick lives on as `brand/mark.svg`. A run stopped at the checkpoint keeps them.
+- A brand folder from 0.6.0 or earlier (`brand/concepts/a`) no longer shows its concepts on the live page after `refresh`.
+
+### Fixed
+
+- `brdrender.py` renders a concept into its own folder at any depth, so concepts in one round no longer share a `renders/` folder.
+
 ## [0.6.0] - 2026-11-28
 
 ### Added

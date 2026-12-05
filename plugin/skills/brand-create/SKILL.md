@@ -1,7 +1,7 @@
 ---
 name: brand-create
 description: >-
-  Turns a free-text narrative (a story, mission, README or pitch) into a first-draft brand identity as SVG. Writes a brief, builds a metaphor shortlist, draws three greyscale concepts in parallel, stops at one checkpoint with a recommendation, then makes the kit from the pick: palette, outlined wordmark, lockups, an icon set when asked, and a one-page brand sheet with legal warnings. Use when someone asks for a logo, mark, wordmark, icon set, brand identity, brand kit or favicon for a project or product. Not for reviewing an existing logo (use /brand-review) or for charts and diagrams.
+  Turns a free-text narrative (a story, mission, README or pitch) into a first-draft brand identity as SVG. Writes a brief, builds a metaphor shortlist, draws three greyscale concepts in parallel, stops at a checkpoint with a recommendation and keeps refining, combining or redrawing concepts from the user's feedback until they pick one, then makes the kit from the pick: palette, outlined wordmark, lockups, an icon set when asked, and a one-page brand sheet with legal warnings. Use when someone asks for a logo, mark, wordmark, icon set, brand identity, brand kit or favicon for a project or product. Not for reviewing an existing logo (use /brand-review) or for charts and diagrams.
 ---
 
 # Brand create
@@ -10,10 +10,10 @@ Workflow profile of `brand-core` (core-version 0.4.0); load it first. Kit code `
 
 Plugin root: `${CLAUDE_PLUGIN_ROOT}`. Files read from this plugin keep path placeholders unfilled, so in them read `${CLAUDE_PLUGIN_ROOT}` as this path and `<scripts>` as its `skills/brand-core/scripts`. Pass the root to every agent you start.
 
-One idea, drawn in black from primitives by three designers in parallel, proven by checks and renders, picked by the user once, then edited, never regenerated, into a kit.
+One idea, drawn in black from primitives by three designers in parallel, proven by checks and renders, reworked round by round until the user picks it, then edited, never regenerated, into a kit.
 
 References, loaded at the step that needs them:
-- `references/concept-method.md`: narrative to brief, shortlist and the three concepts.
+- `references/concept-method.md`: narrative to brief, shortlist, the three concepts and the checkpoint rounds.
 - `references/construction.md`: how to draw a master (the `brand-designer` agent reads it).
 - `references/kit-steps.md`: palette, wordmark, lockups, icon set, extras, brand sheet.
 - `brand-core/references/positioning.md` (step 1 and the kit), `colour.md` (kit palette step), `type.md` (kit wordmark step).
@@ -54,24 +54,24 @@ Record the choice in the brief (`scope`). Every option ends with the export set:
 - **Output:** shortlist and three chosen lines in the brief. **Gate:** none.
 - **If blocked:** fewer than 8 lines, or fewer than two literal lines scoring 2 or more on the name test, means the shortlist is too narrow: add lines before choosing. A narrative with no usable essence or tension (a name and nothing else) goes back to step 1: ask once, with your suggested answers, and mark what you assume. Never pick three variations of one idea to reach the number.
 
-### Step 3: three concepts in parallel
-- **Do:** start three `brand-designer` agents in one message, one per chosen line, each with the absolute brief path, its line, its folder (`brand/concepts/a`, `b`, `c`) and the project root for `--root`. This is the adapter point for a hosted engine later; v1 always uses the agents.
+### Step 3: concepts in parallel
+- **Do:** start one `brand-designer` agent per concept of the round, all in one message, each with the absolute brief path, its line, its folder (`brand/concepts/r<n>/a`, `b`, `c`; round 1 is `r1`) and the project root for `--root`. From round 2 on, also pass the brief's `## Rounds` entry for the round and, for a refine or combine, the folder of each concept it builds on. This is the adapter point for a hosted engine later; v1 always uses the agents.
 - **Output:** `concept.svg` and `notes.md` per folder, greyscale, already self-checked. Concept files (steps 3 to 5) are never exported. **If blocked:** a designer that returns MUST failures gets one edit round with the findings; then the concept goes to the checkpoint with its failures shown.
 
 ### Step 4: independent review
-- **Do:** start one `brand-reviewer` agent on the three concept files. Pass only the three `concept.svg` paths and the project root: not the brand name, the concept lines, the brief path or any `notes.md`, and tell it to read nothing else in `brand/`, so the name test stays blind. It returns verdict text only, including the name test (`brd:CNC-03`: its three guesses per mark with no text beside it); write it to `brand/review.md`. Send MUST failures back to the owning designer as an edit (one round).
-- **Output:** a verdict per concept in `brand/review.md`. An `incomplete` verdict (for example no renderer) is shown at the checkpoint with its next step.
+- **Do:** start one `brand-reviewer` agent on the concept files new in this round. Pass only their `concept.svg` paths and the project root: not the brand name, the concept lines, the brief path or any `notes.md`, and tell it to read nothing else in `brand/`, so the name test stays blind. It returns verdict text only, including the name test (`brd:CNC-03`: its three guesses per mark with no text beside it); write it to `brand/review.md`. Send MUST failures back to the owning designer as an edit (one round).
+- **Output:** a verdict per concept in `brand/review.md`, each round added below the last. An `incomplete` verdict (for example no renderer) is shown at the checkpoint with its next step.
 
-### Step 5: checkpoint (hard gate)
-- **Do:** run `refresh`, put `ask pick --kind pick --text ... --suggest <letter> --option a --option b --option c` on the page and `recommend <letter> "<reason>"`, then `wait pick` in the background. Show, per concept: the render paths (64 px, 16 px, mono, reversed), the one-sentence concept, the name test result, the verdict and open findings, any resemblance noticed (`brd:LGL-02`). Recommend one, with the reason. List every brief field still `assumed`, so the pick also confirms or corrects them.
-- **Gate:** the user picks one on the page or in the terminal (or asks for changes to one). **Never continue without a pick**, even when the user is absent; stop and wait. Changes are edits to the picked file.
+### Step 5: checkpoint (hard gate, held until a pick)
+- **Do:** run `refresh`, put `ask <id> --kind pick --text ... --suggest <concept id> --option <id> ...` on the page (id `pick` in round 1, `pick-r<n>` after; one `--option` per concept id of every round so far, such as `r1-a`) and `recommend <concept id> "<reason>"`, then `wait <id>` in the background. Show, per concept of this round: the render paths (64 px, 16 px, mono, reversed), the one-sentence concept, the name test result, the verdict and open findings, any resemblance noticed (`brd:LGL-02`). Recommend one, with the reason. List every brief field still `assumed`, so the answer also confirms or corrects them. Say that the user can pick one, or say what to change.
+- **Gate:** **never continue to the kit without a pick**, even when the user is absent; stop and wait. An answer that is exactly a concept id is the pick, from this round or an earlier one. Free text that means a pick ("I'll take r1-a") is recorded as feedback: ask the next pick question and record the id with `answer`. Any other answer is feedback: sort it into one of the round kinds in `concept-method.md` (refine, combine, none of these, new context), tell the user which you heard and start that round at once; ask first only when the feedback fits two kinds. Write the round to the brief's `## Rounds` section, then go back to step 3 (step 1 or 2 first for new context). Keep the `pick` step in progress through the round and post its progress with `say`; do not reopen `concepts` or `review`. After `rounds_before_brief_nudge` rounds without a pick (`thresholds.md`), suggest revisiting the brief alongside the next checkpoint.
 
 ### Step 6: kit
-- **Do:** copy the pick to `brand/mark.svg`, copy its grid unit to the brief, and work through `kit-steps.md` for the chosen scope, editing the master rather than redrawing it. Mark `kit` done when you reach the brand sheet (kit step 7), so `final` shows while the sheet, the exports and the final review run. Export every top-level brand SVG, build the zip and write `applications.html` (kit step 8), then run `brand-reviewer` on the whole folder, with the exports checked, and write its returned verdict to `brand/review.md`.
+- **Do:** copy the picked concept (`brand/concepts/r<n>/<x>/concept.svg`) to `brand/mark.svg`, copy its grid unit to the brief, and work through `kit-steps.md` for the chosen scope, editing the master rather than redrawing it. Mark `kit` done when you reach the brand sheet (kit step 7), so `final` shows while the sheet, the exports and the final review run. Export every top-level brand SVG, build the zip and write `applications.html` (kit step 8), then run `brand-reviewer` on the whole folder, with the exports checked, and write its returned verdict to `brand/review.md`.
 - **Output:** the brand folder layout from `brand-core`. **If blocked:** a missing script or renderer lowers the evidence level; say so in the brand sheet, never skip the rule.
 
 ### Step 7: report
-- Run `brdlive.py ... finish`; the page becomes the final brief. Tell the user its address and path. List the absolute path of every file written, including the `brand/exports/` folder and the `<name>-brand-assets.zip` path, the story from the brief (a draft until the user confirms it, `brd:POS-05`), the final verdict with its evidence levels (and, if `incomplete`, the next steps), the legal warning block, and what the user must do next (licence checks, trademark searches).
+- Run `brdlive.py ... finish`; after a pick it deletes `brand/concepts/` (the pick lives on as `brand/mark.svg`; the brief keeps the shortlist and the rounds) and the page becomes the final brief. Tell the user its address and path. List the absolute path of every file written, including the `brand/exports/` folder and the `<name>-brand-assets.zip` path, the story from the brief (a draft until the user confirms it, `brd:POS-05`), the final verdict with its evidence levels (and, if `incomplete`, the next steps), the legal warning block, and what the user must do next (licence checks, trademark searches).
 - **If blocked:** the run stopped at the checkpoint, a file is missing, or the verdict is `fail` or `incomplete`: report what exists and what does not, list each failing or unresolved rule with its next step, and do not call the kit final. Claim a file was looked at only when its render exists in `brand/renders/`; render every master, variant and lockup before the final review.
 
 ## Rules for this workflow

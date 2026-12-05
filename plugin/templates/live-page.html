@@ -290,7 +290,7 @@ function secHow(){
   const cs = S.concepts || [];
   if (cs.length) h += '<div class="cards3">' + cs.map(c => conceptCard(c, false)).join("") + "</div>";
   const sl = B().shortlist || [];
-  if (sl.length) h += '<details><summary>The shortlist the three concepts were chosen from</summary><div class="tw"><table><thead><tr><th>#</th><th>Line</th><th>Kind</th><th>Score</th><th>Chosen</th></tr></thead><tbody>' + sl.map(r => "<tr><td>" + r.n + "</td><td>" + esc(r.line) + "</td><td>" + esc(r.kind) + "</td><td>" + esc(r.score) + "</td><td>" + esc(r.chosen) + "</td></tr>").join("") + "</tbody></table></div></details>";
+  if (sl.length) h += '<details><summary>The shortlist the concepts were chosen from</summary><div class="tw"><table><thead><tr><th>#</th><th>Line</th><th>Kind</th><th>Score</th><th>Chosen</th></tr></thead><tbody>' + sl.map(r => "<tr><td>" + r.n + "</td><td>" + esc(r.line) + "</td><td>" + esc(r.kind) + "</td><td>" + esc(r.score) + "</td><td>" + esc(r.chosen) + "</td></tr>").join("") + "</tbody></table></div></details>";
   h += '<details><summary>Steps of this run</summary>' + stepsHtml() + "</details>";
   return h;
 }
@@ -316,7 +316,8 @@ function short(s, n){ s = String(s || ""); return s.length > n ? s.slice(0, n - 
 function answeredHtml(){
   const qs = (S.questions || []).filter(q => q.status === "answered"); if (!qs.length) return "";
   return '<div class="answered" aria-live="polite">' + qs.map(q => {
-    const v = q.kind === "pick" ? "concept " + String(q.answer).toUpperCase() : String(q.answer);
+    const chose = q.kind === "pick" && (q.options || []).some(o => o.toLowerCase() === String(q.answer).toLowerCase());
+    const v = chose ? "concept " + String(q.answer).toUpperCase() : String(q.answer);
     const same = String(q.answer).trim().toLowerCase() === String(q.suggest).trim().toLowerCase();
     return "<p>\u2713 Recorded: " + esc(short(q.text, 70)) + " \u2192 <b>" + esc(short(v, 120)) + "</b><small>" + (same ? "the suggestion" : "your change") + "</small></p>";
   }).join("") + "</div>";
@@ -338,7 +339,8 @@ function workingHtml(){
 function askHtml(){
   const qs = openQs(); if (!qs.length) return answeredHtml() + workingHtml();
   return answeredHtml() + qs.map(q => {
-    if (q.kind === "pick") return '<div class="ask" id="ask-' + esc(q.id) + '"><span class="tag" style="justify-self:start">Your turn</span><h3>' + esc(q.text) + '</h3><p class="why">Suggested: concept ' + esc(String(q.suggest).toUpperCase()) + ". Pick one below, or ask for changes in the terminal.</p></div>";
+    if (q.kind === "pick") return '<form class="ask" data-q="' + esc(q.id) + '" id="ask-' + esc(q.id) + '"><span class="tag" style="justify-self:start">Your turn</span><h3>' + esc(q.text) + '</h3><p class="why">Suggested: concept ' + esc(String(q.suggest).toUpperCase()) + ". Pick one below, or say what to change: refine one, combine two, try new directions, or add context.</p>" +
+      '<input type="text" id="t-' + esc(q.id) + '" value="" placeholder="For example: B, but bolder and less round" aria-label="What to change"><div><button type="submit"' + (served ? "" : " disabled") + ">Send feedback</button>" + (served ? "" : '<span class="why"> Answer in the terminal: this page is a snapshot.</span>') + "</div></form>";
     const opts = (q.options && q.options.length) ? q.options : null;
     const body = opts ? opts.map((o, i) => '<label><input type="radio" name="q-' + esc(q.id) + '" value="' + esc(o) + '"' + (o === q.suggest ? " checked" : "") + "><span>" + esc(o) + (o === q.suggest ? ' <span class="tag">Suggested</span>' : "") + "</span></label>").join("")
       : '<input type="text" id="t-' + esc(q.id) + '" value="' + esc(q.suggest) + '" aria-label="Your answer">';
@@ -363,7 +365,7 @@ document.addEventListener("submit", e => {
   const id = f.dataset.q, r = f.querySelector("input[type=radio]:checked"), t = f.querySelector("input[type=text]");
   send(id, r ? r.value : t ? t.value : "", f.querySelector("button[type=submit]"));
 });
-document.addEventListener("click", e => { const b = e.target.closest("button[data-pick]"); if (b) send("pick", b.dataset.pick, b); });
+document.addEventListener("click", e => { const b = e.target.closest("button[data-pick]"), q = openQs().find(q => q.kind === "pick"); if (b && q) send(q.id, b.dataset.pick, b); });
 
 /* ---- page assembly ---- */
 function build(){
@@ -390,7 +392,9 @@ function build(){
   h += '<div id="askBox">' + askHtml() + "</div>";
   if (!fin) h += '<section class="sec" id="progress"><header><span class="n live">LIVE</span><h2>Progress</h2></header>' + stepsHtml() + "</section>";
   const pickQ = openQs().some(q => q.kind === "pick");
-  if (!fin && (S.concepts || []).length) h += '<section class="sec" id="concepts"><header><span class="n live">LIVE</span><h2>The three concepts</h2></header><div class="cards3">' + S.concepts.map(c => conceptCard(c, pickQ)).join("") + "</div></section>";
+  const now = (S.concepts || []).filter(c => c.round === S.round), old = (S.concepts || []).filter(c => c.round !== S.round);
+  if (!fin && now.length) h += '<section class="sec" id="concepts"><header><span class="n live">LIVE</span><h2>Concepts' + (S.round > 1 ? ", round " + S.round : "") + "</h2></header><div class=\"cards3\">" + now.map(c => conceptCard(c, pickQ)).join("") + "</div>" +
+    (old.length ? "<details><summary>Earlier rounds (" + old.length + " concepts); you can still pick one</summary><div class=\"cards3\">" + old.map(c => conceptCard(c, pickQ)).join("") + "</div></details>" : "") + "</section>";
   secs.forEach((s, i) => h += '<section class="sec" id="' + s[0] + '"><header><span class="n">' + String(i + 1).padStart(2, "0") + "</span><h2>" + s[1] + "</h2></header>" + s[2] + "</section>");
   apps.forEach((s, i) => h += '<section class="sec" id="' + s[0] + '"><header><span class="n">' + "ABC"[i] + "</span><h2>" + s[1] + "</h2></header>" + s[2] + "</section>");
   h += '<footer class="end">Made with the brand-studio plugin. The mark, the palette and the type are a first draft; nothing here has been cleared for trademark or copyright. See the legal notes' + (secs.some(s => s[0] === "legal") ? "" : " in the brand sheet") + ".</footer>";

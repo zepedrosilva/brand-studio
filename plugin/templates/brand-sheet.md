@@ -93,5 +93,5 @@ Warnings only, not legal advice. These notes cover the United States only; other
 ## Provenance (brd:LGL-04)
 
 - Narrative and brief: <who wrote them>
-- Chosen concept: <which of the three, picked by whom, on what date>
+- Chosen concept: <concept id such as r2-b>, picked by <whom> on <date>, after <n> rounds
 - Human changes after the pick: <list>

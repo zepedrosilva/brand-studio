@@ -7,8 +7,9 @@ Glossary of project terms. Add a term when its meaning is not obvious from the c
 | Narrative | The free text a user starts from: a story, mission, README or pitch. |
 | Brief | `brand/brief.md`: the declaration block (name, concept, audience, tone, avoid list, scope, palette roles, positioning), the shortlist and the waivers. |
 | Metaphor line | A one-sentence idea for a mark. The shortlist has 8 to 12; three distinct lines become concepts. |
-| Concept | One greyscale SVG drawn from one metaphor line, in `brand/concepts/a`, `b` or `c`. |
-| Checkpoint | The one hard stop in `/brand-create`: three concepts and a recommendation; nothing continues without the user's pick. |
+| Concept | One greyscale SVG drawn from one metaphor line, in `brand/concepts/r<n>/<x>`; its id is `r<n>-<x>`, such as `r1-a`. Scratch: deleted at finish. |
+| Checkpoint | The one hard stop in `/brand-create`: concepts and a recommendation, held round by round until the user picks; nothing continues without a pick. |
+| Round | One pass of the checkpoint. Feedback that is not a pick starts the next round: refine, combine, none of these or new context, recorded in the brief's `## Rounds`. |
 | Master | `brand/mark.svg`, the picked concept edited into the final mark. Every variant is an edit of it. |
 | Kit | Everything made after the pick: variants, palette, wordmark, lockups, optional icons, brand sheet, exports. |
 | Scope | A (minimal), B (default) or C (extended); recorded in the brief. |

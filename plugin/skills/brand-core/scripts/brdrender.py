@@ -159,10 +159,10 @@ def export(renderer, svg, stem, sizes, out_abs, out_rel):
 
 
 def concept_renders(svg):
-    """brand/concepts/<x>/renders for a file inside a concept folder: every concept is named concept.svg, so a shared default folder would let one concept's renders overwrite another's."""
+    """brand/concepts/r<n>/<x>/renders for a file inside a concept folder: every concept is named concept.svg, so a shared default folder would let one concept's renders overwrite another's."""
     rel = os.path.relpath(os.path.realpath(svg), os.path.realpath("brand")).split(os.sep)
     if len(rel) >= 3 and rel[0] == "concepts" and ".." not in rel:
-        return os.path.join("brand", "concepts", rel[1], "renders")
+        return os.path.join("brand", *rel[:-1], "renders")  # the folder that holds the file
     return None
 
 

@@ -5,7 +5,7 @@ One browser tab shows the run as it happens (progress, questions, concepts, kit)
 The page is brand/index.html; its state is brand/live/state.json. The server listens on 127.0.0.1 only and serves the brand folder.
 Python standard library only. Exit codes: 0 done, 2 usage or input error, 3 wait timed out.
 """
-import argparse, fcntl, glob, html, http.server, json, os, re, secrets, signal, socket, sys, tempfile, threading, time, urllib.parse, webbrowser
+import argparse, fcntl, glob, html, http.server, json, os, re, secrets, shutil, signal, socket, sys, tempfile, threading, time, urllib.parse, webbrowser
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -13,7 +13,7 @@ import brdcheck  # noqa: E402  (same folder; -I removes the script dir from sys.
 
 VERSION = "0.1.0"
 TEMPLATE = os.path.join(HERE, "..", "..", "..", "templates", "live-page.html")
-STEPS = [("brief", "Brief"), ("shortlist", "Shortlist"), ("concepts", "Three concepts"), ("review", "Blind review"),
+STEPS = [("brief", "Brief"), ("shortlist", "Shortlist"), ("concepts", "Concepts"), ("review", "Blind review"),
          ("pick", "Your pick"), ("kit", "Kit: palette, wordmark, lockups"),
          ("final", "Brand sheet, exports and final review")]
 STATUSES = ("pending", "active", "done", "skipped")
@@ -30,7 +30,6 @@ FOLDER = [("index.html", "This page: the live view while the run lasts, the repo
           ("*.svg", "The logo files: master mark, variants, wordmark and lockups (SVG, outlined, no live text)"),
           ("wordmark.json", "Record of the font and the outlining step"),
           ("applications.html", "The kit placed in everyday applications, every colour pair measured"),
-          ("concepts/", "The three greyscale concepts, each with its notes and renders"),
           ("exports/", "The downloadable set: svg/, png/ (transparent), manifest.json and the zip"),
           ("renders/", "PNG renders the checks looked at"), ("checks/", "JSON output of brdcheck"),
           ("live/", "State of this page; safe to delete once the run is over")]
@@ -139,26 +138,30 @@ def scan(root, st):
                         row["cl"], row["cd"] = round(brdcheck.contrast(r["light"], bgl), 2), round(brdcheck.contrast(r["dark"], bgd), 2)
                 roles.append(row)
             out["brief"]["roles"] = roles
-    # concepts
+    # concepts: one folder per checkpoint round, brand/concepts/r<n>/<letter>; the id is "r<n>-<letter>"
     chosen = {}
     for r in (out["brief"] or {}).get("shortlist", []):
-        m = re.search(r"\(([A-C])\)", r["chosen"])
-        if m:
+        for m in re.finditer(r"\b(r\d+-[a-z])\b", r["chosen"], re.I):
             chosen[m.group(1).lower()] = r["line"]
     concepts = []
-    for c in "abc":
-        d = os.path.join(brand, "concepts", c)
-        if os.path.isfile(os.path.join(d, "concept.svg")):
-            notes = read(os.path.join(d, "notes.md"))
-            m = re.search(r"^Concept:\s*(.*)$", notes, re.M)
-            rend = {k: "concepts/%s/renders/concept-%s.png" % (c, k) for k in ("16", "64", "display", "mono", "reversed")
-                    if os.path.isfile(os.path.join(d, "renders", "concept-%s.png" % k))}
-            concepts.append({"id": c, "line": chosen.get(c) or (m.group(1) if m else ""), "svg": "concepts/%s/concept.svg" % c, "renders": rend})
+    for d in sorted(glob.glob(os.path.join(brand, "concepts", "r*", "*")), key=lambda p: concept_key(p)):
+        rel = os.path.relpath(d, brand).replace(os.sep, "/")
+        m = re.fullmatch(r"concepts/r(\d+)/([a-z])", rel)
+        if not m or not os.path.isfile(os.path.join(d, "concept.svg")):
+            continue
+        cid = "r%s-%s" % m.groups()
+        notes = read(os.path.join(d, "notes.md"))
+        n = re.search(r"^Concept:\s*(.*)$", notes, re.M)
+        rend = {k: "%s/renders/concept-%s.png" % (rel, k) for k in ("16", "64", "display", "mono", "reversed")
+                if os.path.isfile(os.path.join(d, "renders", "concept-%s.png" % k))}
+        concepts.append({"id": cid, "round": int(m.group(1)), "line": chosen.get(cid) or (n.group(1) if n else ""),
+                         "svg": rel + "/concept.svg", "renders": rend})
     out["concepts"] = concepts
+    out["round"] = max((c["round"] for c in concepts), default=0)
     picked = st.get("picked")
     if not picked:
-        m = re.search(r"Chosen concept:\s*([A-C])\b", read(os.path.join(brand, "brand-sheet.md")))
-        picked = m.group(1).lower() if m else None
+        m = re.search(r"Chosen concept:\s*(r\d+-[a-z])\b", read(os.path.join(brand, "brand-sheet.md")), re.I)
+        picked = m.group(1) if m else None
     out["picked"] = picked.lower() if picked else None
     # logo files
     logo = []
@@ -183,6 +186,15 @@ def scan(root, st):
     out["applications"] = os.path.isfile(os.path.join(brand, "applications.html"))
     out["folder"] = [{"path": p, "what": d, "exists": bool(glob.glob(os.path.join(brand, p.rstrip("/"))))} for p, d in FOLDER]
     return out
+
+
+def concept_key(path):
+    m = re.search(r"r(\d+)[\\/]([a-z])$", path)
+    return (int(m.group(1)), m.group(2)) if m else (0, path)
+
+
+def is_pick(qid):
+    return qid == "pick" or re.fullmatch(r"pick-r\d+", qid) is not None
 
 
 # ---- state and page ---------------------------------------------------------
@@ -259,13 +271,18 @@ def record_answer(root, qid, value):
             raise Fail("no question %r" % qid)
         if q["status"] == "answered":
             raise Fail("question %r is already answered" % qid)
-        if q.get("options") and q.get("kind") != "text":
-            match = next((o for o in q["options"] if o.casefold() == value.strip().casefold()), None)
-            if match is None:
-                raise Fail("answer must be one of: " + ", ".join(q["options"]))
+        if q.get("kind") == "pick" and not value.strip():
+            raise Fail("pick a concept or say what to change")
+        ids = q.get("options") or []
+        if q.get("kind") == "pick":  # any concept on disk can be picked, even one the caller left out of --option
+            ids = ids + [c["id"] for c in st.get("concepts") or []]
+        match = next((o for o in ids if o.casefold() == value.strip().casefold()), None)
+        if q.get("options") and q.get("kind") == "choice" and match is None:
+            raise Fail("answer must be one of: " + ", ".join(q["options"]))
+        if match is not None and q.get("kind") != "text":
             value = match
         q.update(status="answered", answer=value, answered=now())
-        if qid == "pick":
+        if q.get("kind") == "pick" and match is not None:  # free text at a pick is feedback for the next round
             st["picked"] = value.lower()
             set_step(st, "pick", "done")
         ans = load_json(os.path.join(live, "answers.json"), {})
@@ -423,9 +440,9 @@ def main(argv=None):
     s = sub.add_parser("answer", help="answer a question from the terminal")
     s.add_argument("id"); s.add_argument("value")
     s = sub.add_parser("recommend", help="mark the recommended concept on the page")
-    s.add_argument("concept", choices=("a", "b", "c", "A", "B", "C")); s.add_argument("reason")
+    s.add_argument("concept", help="a concept id, r<round>-<letter>, such as r1-a"); s.add_argument("reason")
     sub.add_parser("refresh", help="rebuild state.json and index.html from the folder")
-    sub.add_parser("finish", help="mark the run done: the page becomes the report")
+    sub.add_parser("finish", help="mark the run done and delete brand/concepts/: the page becomes the report")
     sub.add_parser("stop", help="stop the server")
     sub.add_parser("status", help="print the URL and the open questions")
     a = ap.parse_args(argv)
@@ -465,14 +482,16 @@ def main(argv=None):
             elif a.cmd == "say":
                 say(st, a.text)
             elif a.cmd == "ask":
-                kind = a.kind or ("choice" if a.option else "text")
+                kind = a.kind or ("pick" if is_pick(a.id) else "choice" if a.option else "text")
                 if any(q["id"] == a.id for q in st["questions"]):
                     raise Fail("question %r already exists" % a.id)
                 st["questions"].append({"id": a.id, "text": a.text, "suggest": a.suggest, "options": a.option, "kind": kind,
                                         "status": "open", "answer": None, "asked": now()})
-                if a.id == "pick":
+                if is_pick(a.id):
                     set_step(st, "pick", "active")
             elif a.cmd == "recommend":
+                if not re.fullmatch(r"r\d+-[a-z]", a.concept, re.I):
+                    raise Fail("concept must be an id like r1-a, not %r" % a.concept)
                 st["recommendation"] = {"concept": a.concept.lower(), "reason": a.reason}
             elif a.cmd == "finish":
                 st["run"].update(status="done", finished=now())
@@ -482,6 +501,8 @@ def main(argv=None):
                 for x in st["steps"]:
                     if x["status"] in ("pending", "active"):
                         x["status"] = "done"
+                if st.get("picked") or os.path.isfile(os.path.join(brand, "mark.svg")):  # concepts are scratch once the pick lives on as mark.svg
+                    shutil.rmtree(os.path.join(brand, "concepts"), ignore_errors=True)
         mutate(root, apply)
         print("brdlive: %s ok" % a.cmd)
         if a.cmd == "ask":  # the same question for the terminal: ask in both places, answer in either
